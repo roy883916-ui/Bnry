@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brickwork Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6bff">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--fg:#161a24;--mut:#667085;--line:#d5dbe6;--acc:#2f6bff;--accfg:#fff;--st:#0f131c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12151d;--card:#1a1f2b;--fg:#eef1f8;--mut:#98a2b8;--line:#2b3244;--acc:#6b93ff;--accfg:#0b1020;--st:#0a0d14}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}h1{font-size:26px;margin:4px 0 2px;letter-spacing:-.02em}.sub{margin:0 0 14px;color:var(--mut)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 8px}.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+label{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin:6px 0}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{resize:vertical}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+button{padding:9px 13px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;border-radius:8px;cursor:pointer}
+button.p{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}button:disabled{opacity:.5;cursor:default}
+summary{cursor:pointer;font-weight:600}#v{border-radius:8px;overflow:hidden;background:var(--st)}#v canvas{display:block;width:100%;touch-action:none}
+#out{height:200px;background:var(--st);color:#cfe0ff;font:12px/1.5 ui-monospace,Menlo,monospace}#thumb{max-height:90px;border-radius:6px;margin-top:6px;display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Brickwork Studio</h1>
+<p class="sub">Describe a model in Hindi, Hinglish or English, or add a picture. Make a 1-minute cinematic video of it. Runs locally with no API key, or use a Cloud key for much stronger models. Picture → 3D works instantly without AI.</p>
+
+<div class="box"><h2>AI engine</h2>
+<label>Engine<select id="eng"><option value="local">Local: free, runs in your browser</option><option value="anthropic">Cloud: Claude API (strongest)</option><option value="openai">Cloud: OpenAI-compatible</option></select></label>
+<div id="cl" hidden><label>API key<input id="ckey" type="password" autocomplete="off" placeholder="paste your key"></label><label>Model<input id="cmodel" placeholder="claude-sonnet-5-5"></label><label>Base URL<input id="cbase" placeholder="https://api.openai.com/v1 (OpenAI-compatible only)"></label><p class="hint">Cloud models are far stronger than the local 1.5B model and can read your reference picture. Your key stays in this browser. claude-opus-5-5 gives the best models, claude-haiku-5-5 is fastest.</p></div>
+<div id="diag" class="hint" style="line-height:1.9"></div><div class="row"><button id="rc">Reconnect / Recheck</button></div><p class="hint" id="aiinfo">AI model: Qwen2.5 1.5B · runs in your browser with WebGPU. The first run downloads the model and can take a while.</p>
+<label>Model<select id="mdl"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC" selected>Fast: Qwen2.5 1.5B (~1 GB)</option><option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Better: Qwen2.5 3B (~2 GB)</option><option value="Qwen2.5-7B-Instruct-q4f16_1-MLC">Best: Qwen2.5 7B (~5 GB, strong GPU)</option></select></label><div class="row"><button class="p" id="loadai">Load AI</button></div>
+</div>
+
+<div class="box"><h2>Model</h2>
+<textarea id="q" rows="3" placeholder="e.g. ek realistic abandoned medieval watchtower, stone base, wet wood roof, broken windows, vines, torches aur small details"></textarea>
+<div class="row"><label style="flex:1;min-width:180px">Visual style<select id="style"><option value="cinematic">Cinematic realistic</option><option value="game">AAA game asset</option><option value="stylized">Stylized realistic</option><option value="low">Low-poly game</option></select></label><label style="flex:1;min-width:180px">Detail<select id="detail"><option value="high">High detail</option><option value="ultra" selected>Ultra detail</option><option value="medium">Medium</option></select></label></div>
+<div class="row"><label style="flex:1;min-width:180px">Environment<select id="env"><option value="studio">Studio</option><option value="forest">Forest</option><option value="city">City</option><option value="desert">Desert</option><option value="night">Night</option></select></label><label style="flex:1;min-width:180px">Lighting<select id="light"><option value="day">Natural daylight</option><option value="sunset">Golden hour</option><option value="night">Night lights</option><option value="storm">Stormy</option></select></label></div>
+<label>Reference<input type="file" id="mf" accept="image/*"></label><img id="thumb" alt="Reference">
+<div class="row"><label style="flex:1;min-width:160px">Image detail<select id="res"><option value="32">Low (fast)</option><option value="48" selected>Medium</option><option value="64">High</option><option value="80">Ultra (many parts)</option></select></label><label style="flex:1;min-width:160px">Image depth<select id="dep"><option value="0.8">Flat</option><option value="1.5" selected>Round</option><option value="2.4">Thick</option></select></label></div>
+<div class="row"><button class="p" id="go">Generate</button><button class="p" id="g2">Image → 3D (no AI)</button><button id="imp" disabled>Auto-fix</button><button id="stop" disabled>Stop</button><button id="shot" disabled>Save image</button></div>
+<p class="hint" id="st">Load the local AI, then describe a model.</p></div>
+
+<div class="box"><div id="v"></div><p class="hint">Drag to rotate, scroll or pinch to zoom.</p><p class="hint" id="rep"></p>
+<div class="row"><button id="d1" disabled>Download .rbxmx</button><button id="d2" disabled>Download .obj</button><button id="d3" disabled>Download .lua</button></div>
+<p class="hint">.rbxmx: Studio, File, Insert from File (colored Parts, not tested in every Studio version). .obj: Studio 3D Importer (one mesh, no colors). .lua: paste into the Command Bar.</p></div>
+
+<div class="box"><h2>Cinematic video</h2>
+<textarea id="vq" rows="2" placeholder="Video direction (optional): e.g. raat ho jaye, barish ho, torch pe zoom karo, epic music"></textarea>
+<div class="row"><label style="flex:1;min-width:150px">Length<select id="vdur"><option value="60" selected>1 minute</option><option value="30">30 seconds</option><option value="15">15 seconds</option></select></label><label style="flex:1;min-width:150px">Music<select id="vmood"><option value="auto">Auto</option><option value="epic">Epic</option><option value="calm">Calm</option><option value="dark">Dark</option><option value="fantasy">Fantasy</option></select></label></div>
+<div class="row"><label style="flex:1;min-width:150px">Time of day<select id="vtod"><option value="auto">Auto (day to night)</option><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select></label><label style="flex:1;min-width:150px">Weather<select id="vwx"><option value="auto">Auto</option><option value="none">None</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="fireflies">Fireflies</option><option value="dust">Dust</option></select></label></div>
+<label>Title<input id="vtitle" placeholder="Title text (optional)"></label>
+<div class="row"><button class="p" id="vgo" disabled>Make video</button><button id="vstop" disabled>Stop</button><button id="vdl" disabled>Download video</button></div>
+<p class="hint" id="vst">Pehle model banao. This is a cinematic 3D render of your model with music, not AI-generated footage. It records in real time, so a 1-minute video takes 1 minute and the tab must stay open.</p>
+<video id="vid" controls playsinline hidden style="width:100%;border-radius:8px;margin-top:8px;background:#000"></video></div>
+
+<div class="box"><h2>Luau code</h2><textarea id="out" readonly spellcheck="false"></textarea></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="window.__3f=1"></script>
+<script>
+const $=s=>document.querySelector(s),setStatus=t=>{$("#st").textContent=t},f=x=>+(+x).toFixed(3),snap=x=>Math.round(x*4)/4;
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),c3=h=>"Color3.fromRGB("+hx(h).join(", ")+")";
+const num=(x,a,b)=>{x=+x;return Number.isFinite(x)?Math.min(b,Math.max(a,x)):a},hexc=(c,d)=>/^#[0-9a-f]{6}$/i.test(c)?c:d;
+const v3=(a,d)=>Array.isArray(a)&&a.length>=3?[0,1,2].map(i=>num(a[i],-500,500)):d;
+const ls={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* local browser AI — no API key */
+let ai=null,aiLoading=false;
+let curModel="",aiState="Not loaded",net="checking",gpuOk=null;const aiSt=t=>{aiState=t;setStatus(t);diag()};
+
+async function loadAI(){
+  if(aiLoading)return;const mid=$("#mdl").value;if(ai&&curModel===mid)return;ai=null;
+  if(!("gpu" in navigator)){aiSt("This browser does not support WebGPU. Try a recent Chrome/Edge browser.");return}
+  aiLoading=true;$("#loadai").disabled=true;aiSt("Loading local AI… first run downloads the model.");
+  try{
+    const webllm=await import("https://esm.run/@mlc-ai/web-llm");
+    if(!webllm.prebuiltAppConfig.model_list.some(m=>m.model_id===mid))throw new Error("This model is not in the WebLLM list. Pick another.");
+    ai=await webllm.CreateMLCEngine(mid,{
+      initProgressCallback:p=>{
+        const t=p&&p.text?p.text:"Loading local AI…";
+        aiSt(t);
+      }
+    });
+    aiSt("Local AI ready. No API key is needed.");
+    $("#loadai").textContent="AI Ready";curModel=mid;
+  }catch(e){
+    ai=null;
+    $("#loadai").disabled=false;
+    aiSt("Could not load local AI: "+(e&&e.message?e.message:e)+(/module|fetch|import/i.test(String(e&&e.message))?" — Ye page claude.ai ke andar blocked hai. File download karke apne browser/hosting (GitHub Pages, Netlify) me kholo.":""));
+  }finally{aiLoading=false}
+}
+$("#loadai").onclick=loadAI;$("#mdl").onchange=()=>{$("#loadai").textContent="Load AI"};
+
+async function ask(content,system,signal,onText){
+  if(eng()!=="local")return askCloud(content,system,signal,onText);if(!ai)throw new Error("Local AI is not loaded. Tap Load AI first.");
+  if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
+  const messages=[{role:"system",content:system}];
+  let userText="";
+  for(const c of content){
+    if(c.t==="text")userText+=c.v+"\n";
+  }
+  if(content.some(c=>c.t==="img")){
+    userText+="\nA reference image was selected, but this local model is text-only. Use the written request.";
+  }
+  messages.push({role:"user",content:userText});
+  const r=await ai.chat.completions.create({
+    messages,
+    temperature:0.3,top_p:0.9,
+    max_tokens:3000,
+    stream:true
+  });
+  let all="";
+  for await(const chunk of r){
+    if(signal&&signal.aborted){try{ai.interruptGenerate()}catch(e){};throw new DOMException("Aborted","AbortError")}
+    const t=chunk.choices&&chunk.choices[0]&&chunk.choices[0].delta&&chunk.choices[0].delta.content;
+    if(t){all+=t;onText(all)}
+  }
+  return all;
+}
+
+/* prompts */
+const SYS='You are a Roblox/AAA game-asset builder. The request may be Hindi, Hinglish or English. Reply ONLY with JSON: {"palette":{"a":"#rrggbb"},"parts":[{"n":"Name","s":"B","z":[x,y,z],"p":[x,y,z],"r":[0,0,0],"c":"a","m":"Wood","mir":true}]}. Palette 4-8 colors. s: B=Block,S=Ball,C=Cylinder(axis X). Units are studs (a character is 5 tall), Y up, front -Z, centered x=0,z=0, bottom y=0, sizes multiples of 0.25. m: Plastic,SmoothPlastic,Wood,WoodPlanks,Metal,Neon,Glass,Brick,Concrete,Grass,Slate,Marble,Sand. Build order: base structure, supports, functional parts, then small props and details (trims, windows, doors, wear). Give a distinctive silhouette, never a plain box. Every part must touch another. For symmetric pairs output only the +x part with mir:true.';
+const IMP='You are an AAA game-asset quality reviewer. Review the JSON and three renders. Improve silhouette, realism, construction logic, proportions, detail density, material assignment, color harmony, uniqueness, floating/disconnected parts and missing signature features. Preserve good work. Add useful secondary and tertiary details instead of random clutter. Reply ONLY with the complete improved JSON object in the same format.';
+
+/* 3D viewer */
+const MATS={Plastic:[.6,0],SmoothPlastic:[.4,0],Wood:[.9,0],WoodPlanks:[.9,0],Metal:[.3,.9],Neon:[.4,0],Glass:[.1,0],Brick:[.95,0],Concrete:[.95,0],Grass:[1,0],Slate:[.8,0],Marble:[.3,0],Sand:[1,0]};
+let R=null,raw={palette:{},parts:[]},parts=[],ref="",ctl=null;
+function init(){if(!window.THREE){setStatus("The 3D library didn’t load. Check your internet connection and reload.");return}
+ const c=$("#v"),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,16/9,.1,1500),rn=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+ rn.setSize(640,360,false);rn.shadowMap.enabled=true;rn.shadowMap.type=THREE.PCFSoftShadowMap;rn.outputEncoding=THREE.sRGBEncoding;rn.toneMapping=THREE.ACESFilmicToneMapping;rn.toneMappingExposure=1.05;c.appendChild(rn.domElement);
+ const g=new THREE.Group();sc.add(g);R={sc,cam,rn,g,yaw:.6,pit:.32,d:20,cy:3,env:"studio",light:"day",ground:null};
+ const dom=rn.domElement,pt={};let pd=0;
+ dom.onpointerdown=e=>{pt[e.pointerId]=[e.clientX,e.clientY];dom.setPointerCapture(e.pointerId)};
+ dom.onpointermove=e=>{const o=pt[e.pointerId];if(!o)return;const ids=Object.keys(pt);
+  if(ids.length===2){pt[e.pointerId]=[e.clientX,e.clientY];const[a,b]=ids.map(k=>pt[k]),dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)R.d=Math.max(2,Math.min(300,R.d*pd/dd));pd=dd;return}
+  R.yaw-=(e.clientX-o[0])*.01;R.pit=Math.max(-1.35,Math.min(1.35,R.pit+(e.clientY-o[1])*.01));pt[e.pointerId]=[e.clientX,e.clientY]};
+ dom.onpointerup=dom.onpointercancel=e=>{delete pt[e.pointerId];pd=0};
+ dom.onwheel=e=>{e.preventDefault();R.d=Math.max(2,Math.min(300,R.d*(1+e.deltaY*.001)))};
+ setupScene();(function loop(){pose();rn.render(sc,cam);requestAnimationFrame(loop)})()}
+function setupScene(){const sc=R.sc;sc.children.slice().forEach(o=>{if(o!==R.g)sc.remove(o)});
+ const env=$("#env")?.value||"studio",li=$("#light")?.value||"day";R.env=env;R.light=li;
+ const bg={studio:0x0e1219,forest:0x13251a,city:0x171b25,desert:0x2b2116,night:0x060913}[env];sc.background=new THREE.Color(bg);sc.fog=new THREE.Fog(bg,35,180);
+ sc.add(new THREE.HemisphereLight(li==="night"?0x6677aa:0xffffff,env==="desert"?0x6b4f2b:0x303846,li==="night"?.45:.85));
+ const dl=new THREE.DirectionalLight(li==="sunset"?0xffb36b:li==="storm"?0x9fb8d8:0xffffff,li==="night"?.8:1.25);dl.position.set(8,18,10);dl.castShadow=true;dl.shadow.mapSize.width=2048;dl.shadow.mapSize.height=2048;dl.shadow.camera.left=-50;dl.shadow.camera.right=50;dl.shadow.camera.top=50;dl.shadow.camera.bottom=-50;sc.add(dl);
+ if(li==="night"){const p=new THREE.PointLight(0xffc27a,2,35);p.position.set(0,8,3);sc.add(p)}
+ const groundMat=new THREE.MeshStandardMaterial({color:env==="desert"?0x8c6b42:env==="forest"?0x243629:0x20252d,roughness:.95,metalness:0});
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.02;ground.receiveShadow=true;sc.add(ground);R.ground=ground;
+ if(env==="studio"){const grid=new THREE.GridHelper(80,80,0x3a4358,0x232a3a);grid.position.y=.01;sc.add(grid)}
+}
+function pose(){const{cam,yaw,pit,d,cy}=R;cam.position.set(Math.sin(yaw)*Math.cos(pit)*d,cy+Math.sin(pit)*d,Math.cos(yaw)*Math.cos(pit)*d);cam.lookAt(0,cy,0)}
+function makeTexture(type){const c=document.createElement("canvas");c.width=256;c.height=256;const x=c.getContext("2d");
+ if(type==="Wood"||type==="WoodPlanks"){x.fillStyle="#7a4b2a";x.fillRect(0,0,256,256);for(let i=0;i<22;i++){x.strokeStyle=`rgba(35,18,8,${.15+Math.random()*.25})`;x.lineWidth=1+Math.random()*3;x.beginPath();x.moveTo(0,Math.random()*256);x.bezierCurveTo(80,Math.random()*256,160,Math.random()*256,256,Math.random()*256);x.stroke()}}
+ else if(type==="Brick"){x.fillStyle="#7b4030";x.fillRect(0,0,256,256);x.strokeStyle="rgba(30,20,18,.45)";for(let y=0;y<256;y+=28){x.beginPath();x.moveTo(0,y);x.lineTo(256,y);x.stroke();for(let xx=((y/28)%2)*24;xx<256;xx+=48){x.beginPath();x.moveTo(xx,y);x.lineTo(xx,y+28);x.stroke()}}}
+ else if(type==="Concrete"||type==="Slate"){x.fillStyle=type==="Slate"?"#4b5259":"#777b7d";x.fillRect(0,0,256,256);for(let i=0;i<900;i++){const v=40+Math.random()*80;x.fillStyle=`rgba(${v},${v},${v},.12)`;x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*3)}}
+ else if(type==="Grass"){x.fillStyle="#3e633b";x.fillRect(0,0,256,256);for(let i=0;i<700;i++){x.fillStyle=`rgba(20,60,20,${.15+Math.random()*.3})`;x.fillRect(Math.random()*256,Math.random()*256,1,3+Math.random()*6)}}
+ else return null;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);return t}
+function build(list,fit){if(!R)return;R.g.clear();const D=Math.PI/180;
+ list.forEach(p=>{const k=MATS[p.material]||MATS.Plastic;let geo;
+  if(p.shape==="Ball")geo=new THREE.SphereGeometry(.5,32,20);else if(p.shape==="Cylinder"){geo=new THREE.CylinderGeometry(.5,.5,1,32);geo.rotateZ(Math.PI/2)}else geo=new THREE.BoxGeometry(1,1,1);
+  const tex=makeTexture(p.material),m=new THREE.MeshStandardMaterial({color:p.color,roughness:k[0],metalness:k[1],map:tex||null});
+  if(p.material==="Neon"){m.emissive=new THREE.Color(p.color);m.emissiveIntensity=1.2}if(p.material==="Glass"){m.transparent=true;m.opacity=.42;m.roughness=.08}
+  const me=new THREE.Mesh(geo,m);me.scale.set(...p.size);me.position.set(...p.pos);me.rotation.set(p.rot[0]*D,p.rot[1]*D,p.rot[2]*D,"XYZ");me.castShadow=true;me.receiveShadow=true;R.g.add(me)});
+ if(fit){const b=new THREE.Box3().setFromObject(R.g);if(!b.isEmpty()){const s=b.getSize(new THREE.Vector3());R.cy=s.y/2;R.d=Math.max(s.x,s.y,s.z)*1.7+5}}
+}
+/* model data */
+function expand(rw){const pal=rw.palette||{},out=[];
+ (rw.parts||[]).forEach((q,i)=>{const sh={B:"Block",S:"Ball",C:"Cylinder"}[q.s]||"Block",sz=v3(q.z,[2,2,2]).map(x=>snap(Math.max(.25,Math.abs(x))));
+  if(sh==="Ball")sz[1]=sz[2]=sz[0];if(sh==="Cylinder")sz[2]=sz[1];
+  const p={name:String(q.n||"Part"+(i+1)).replace(/[^\w ]/g,"").slice(0,30)||"Part"+(i+1),shape:sh,size:sz,pos:v3(q.p,[0,0,0]).map(snap),rot:v3(q.r,[0,0,0]),color:hexc(pal[q.c]||q.c,"#a3a3a3"),material:MATS[q.m]?q.m:"Plastic"};
+  if(q.on){const A=out.find(o=>o.name===String(q.on).replace(/[^\w ]/g,"").slice(0,30));if(A){const o=v3(q.o,[0,0,0]),h={top:[0,1,0],bottom:[0,-1,0],front:[0,0,-1],back:[0,0,1],right:[1,0,0],left:[-1,0,0]}[q.at||"top"]||[0,1,0];p.pos=[0,1,2].map(i=>snap(A.pos[i]+h[i]*(A.size[i]+p.size[i])/2+o[i]))}}
+  out.push(p);if(q.mir&&Math.abs(p.pos[0])>.01)out.push({...p,name:p.name+"R",pos:[-p.pos[0],p.pos[1],p.pos[2]],rot:[p.rot[0],-p.rot[1],-p.rot[2]]})});return out}
+function scan(t){const out=[];let i=t.indexOf('"parts"');if(i<0)return{palette:null,parts:out};
+ let pal=null;const pm=t.slice(0,i).match(/"palette"\s*:\s*(\{[^{}]*\})/);if(pm)try{pal=JSON.parse(pm[1])}catch(e){}
+ i=t.indexOf("[",i);if(i<0)return{palette:pal,parts:out};let d=0,st=-1,s=false,es=false;
+ for(let k=i+1;k<t.length;k++){const c=t[k];if(s){if(es)es=false;else if(c==="\\")es=true;else if(c==='"')s=false;continue}
+  if(c==='"')s=true;else if(c==="{"){if(d++===0)st=k}else if(c==="}"){if(--d===0&&st>=0){try{out.push(JSON.parse(t.slice(st,k+1)))}catch(e){}st=-1}}}
+ return{palette:pal,parts:out}}
+function parseFull(t){const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<a)return null;try{const o=JSON.parse(t.slice(a,b+1));return o&&Array.isArray(o.parts)?o:null}catch(e){return null}}
+function finalize(keep){if(!keep)parts=expand(raw);build(parts);
+ const b=new THREE.Box3().setFromObject(R.g);if(!b.isEmpty()){const c=b.getCenter(new THREE.Vector3()),sx=-c.x,sy=-b.min.y,sz=-c.z;parts.forEach(p=>{p.pos=[f(p.pos[0]+sx),f(p.pos[1]+sy),f(p.pos[2]+sz)]});build(parts,true)}
+ const bx=R.g.children.map(m=>new THREE.Box3().setFromObject(m).expandByScalar(.15));let fl=0;bx.forEach((a,i)=>{if(!bx.some((o,j)=>j!==i&&a.intersectsBox(o)))fl++});
+ const s=new THREE.Vector3();new THREE.Box3().setFromObject(R.g).getSize(s);
+ $("#rep").textContent=parts.length+" parts, "+new Set(parts.map(p=>p.color)).size+" colors, "+new Set(parts.map(p=>p.material)).size+" materials. Size "+f(s.x)+" x "+f(s.y)+" x "+f(s.z)+" studs. "+(fl?fl+" floating part"+(fl>1?"s":"")+". Auto-fix dabao.":"Every part is connected.");
+ $("#out").value=luau();["imp","d1","d2","d3","shot","vgo"].forEach(k=>$("#"+k).disabled=false)}
+
+/* generate and improve */
+function busy(b){["go","imp"].forEach(k=>$("#"+k).disabled=b);$("#stop").disabled=!b;if(!b&&parts.length)["d1","d2","d3"].forEach(k=>$("#"+k).disabled=false)}
+async function run(content,label,keep){
+ if(!ai&&eng()==="local"){setStatus("Local AI is not loaded. Tap Load AI first, ya Cloud engine chuno.");return}if(eng()!=="local"&&!$("#ckey").value.trim()){setStatus("Cloud API key daalo (AI engine box mein).");return}
+ if(!R){setStatus("The 3D viewer isn’t ready.");return}
+ busy(true);ctl=new AbortController();setStatus(label);let last=0;
+ try{const t=await ask(content,SYS+SYSX+" Use about "+({medium:30,high:45,ultra:60}[$("#detail").value]||45)+" parts.",ctl.signal,txt=>{const n=Date.now();if(n-last<250)return;last=n;const s=scan(txt);
+   if(s.parts.length){raw={palette:s.palette||raw.palette||{},parts:s.parts};build(expand(raw));setStatus("Building... "+s.parts.length+" parts")}});
+  const full=parseFull(t)||(()=>{const s=scan(t);return s.parts.length?{palette:s.palette||{},parts:s.parts}:null})();
+  if(!full)throw new Error("AI gave no parts. Try again, or pick the 3B/7B model.");
+  raw=full;finalize();setStatus("Done. Tap Auto-fix if parts are floating.")}
+ catch(e){if(keep){raw=keep;finalize()}setStatus(e.name==="AbortError"?"Stopped.":"Error: "+e.message)}finally{busy(false)}}
+$("#go").onclick=()=>{const q=$("#q").value.trim();if(!q&&!ref){setStatus("Describe the model or add a reference image.");return}
+ if(!R){setStatus("3D library load nahi hui. Reconnect dabao.");return}
+ if(!ai&&eng()==="local"){if(!q){setStatus("Picture ke liye Image → 3D dabao, ya text likho.");return}try{raw=proc(q,$("#detail").value);if(raw.parts.some(p=>p.n==="Merlon")&&!/tower|minar|burj|castle|qila|watch|fort/.test(q.toLowerCase())){setStatus("Quick Build mein is cheez ka template nahi hai (tree, car, sword, chair, house, tower hi hain). Load AI ya Cloud key se kuch bhi banega.");return}setupScene();finalize();setStatus("Quick Build (bina AI) se ban gaya: "+parts.length+" parts. Load AI karoge to AI apni design banayega.")}catch(e){setStatus("Error: "+e.message)}return}
+ raw={palette:{},parts:[]};setupScene();const style=$("#style").value,detail=$("#detail").value,env=$("#env").value,light=$("#light").value;const c=[{t:"text",v:"Visual style: "+style+". Detail level: "+detail+". Environment: "+env+". Lighting: "+light+". Make the asset unique, realistic and game-ready. "+(ref?"A reference image was selected. Describe the requested model and use any written details available. ":"")+"Request: "+(q||"Match the reference image.")}];if(ref)c.push({t:"img",v:ref});run(c,"Thinking... (bigger models take longer)",null)};
+function shot(y,p){const o=[R.yaw,R.pit];R.yaw=y;R.pit=p;pose();R.rn.render(R.sc,R.cam);const u=R.rn.domElement.toDataURL("image/jpeg",.8);R.yaw=o[0];R.pit=o[1];return u}
+$("#imp").onclick=()=>{if(!parts.length)return;build(parts);const bx=R.g.children.map(m=>new THREE.Box3().setFromObject(m));let n=0;
+ parts.forEach((p,i)=>{const hit=()=>bx.some((o,j)=>j!==i&&bx[i].clone().expandByScalar(.1).intersectsBox(o));if(hit())return;
+  const ci=bx[i].getCenter(new THREE.Vector3());let bj=-1,bd=1e9;bx.forEach((o,j)=>{if(j===i)return;const d=o.getCenter(new THREE.Vector3()).distanceTo(ci);if(d<bd){bd=d;bj=j}});if(bj<0)return;
+  const dir=bx[bj].getCenter(new THREE.Vector3()).sub(ci).normalize().multiplyScalar(.25);for(let k=0;k<200&&!hit();k++){bx[i].translate(dir);p.pos=p.pos.map((v,a)=>v+[dir.x,dir.y,dir.z][a])}n++});
+ finalize(true);setStatus("Auto-fix done: "+n+" floating parts attached.")};
+
+/* Quick Build: works with no AI, so Generate never does nothing */
+function proc(q,det){q=q.toLowerCase();const n={medium:1,high:2,ultra:3}[det]||2,P=[],pal={a:"#8a8f94",b:"#7a4b2a",c:"#3b2a1d",d:"#ffb04a",e:"#3f7a3a",f:"#9fd3ff",g:"#555b61"};
+ let h=0;for(const ch of q)h=(h*31+ch.charCodeAt(0))>>>0;const rnd=()=>(h=(h*1664525+1013904223)>>>0)/4294967296;
+ const B=(nm,s,z,p,c,m,mir,r)=>P.push({n:nm,s,z,p,c,m,mir,r:r||[0,0,0]}),has=w=>w.some(k=>q.includes(k));
+ if(has(["tree","ped","jungle","forest"])){B("Trunk","B",[2.5,10,2.5],[0,5,0],"b","Wood");B("Root","B",[4,1,1],[0,.5,0],"c","Wood");B("Root2","B",[1,1,4],[0,.5,0],"c","Wood");
+  B("Crown","S",[10,10,10],[0,13,0],"e","Grass");for(let i=0;i<4+n*3;i++){const a=i*2.4,r=3+rnd()*2;B("Leaf"+i,"S",[4+rnd()*3,4+rnd()*3,4+rnd()*3],[Math.cos(a)*r,11+rnd()*5,Math.sin(a)*r],"e","Grass")}
+  for(let i=0;i<n+1;i++){B("Branch"+i,"B",[.75,.75,4],[1.5,7+i*1.5,0],"b","Wood",0,[0,i*40,25])}}
+ else if(has(["car","gaadi","truck","jeep"])){B("Chassis","B",[7,1.5,15],[0,2,0],"g","Metal");B("Cabin","B",[6,2.25,7],[0,4,1.5],"a","Metal");B("Window","B",[6.2,1.5,5.5],[0,4.2,1.5],"f","Glass");B("Hood","B",[6.5,1,4.5],[0,3.1,-5],"a","Metal");
+  B("Wheel","C",[1.25,3.5,3.5],[3.6,1.75,-4.5],"c","Plastic",1);B("WheelB","C",[1.25,3.5,3.5],[3.6,1.75,4.5],"c","Plastic",1);B("Light","B",[1.4,.8,.4],[2.3,2.6,-7.5],"d","Neon",1);B("Tail","B",[1.4,.8,.4],[2.3,2.6,7.5],"d","Neon",1);B("Bumper","B",[7.5,.75,.75],[0,1.5,-7.6],"c","Metal");
+  for(let i=0;i<n*2;i++)B("Vent"+i,"B",[3,.25,.25],[0,3.4,-6.9+i*.5],"c","Metal")}
+ else if(has(["sword","talwar","blade","talwar"])){B("Blade","B",[1.5,14,.5],[0,12.25,0],"a","Metal");B("Tip","B",[1.05,1.05,.5],[0,19.5,0],"a","Metal",0,[0,0,45]);B("Guard","B",[6,.75,1.25],[0,4.9,0],"d","Metal");B("Grip","B",[1,3.5,1],[0,2.75,0],"b","Wood");B("Pommel","S",[1.75,1.75,1.75],[0,.9,0],"d","Metal");B("Rune","B",[.25,9,.6],[0,12,0],"f","Neon");
+  for(let i=0;i<n+1;i++)B("Wrap"+i,"B",[1.2,.4,1.2],[0,1.6+i*.9,0],"c","Plastic")}
+ else if(has(["chair","kursi","table","mez"])){B("Seat","B",[4,.5,4],[0,4.25,0],"b","WoodPlanks");B("Leg","B",[.5,4,.5],[1.75,2,1.75],"c","Wood",1);B("LegB","B",[.5,4,.5],[1.75,2,-1.75],"c","Wood",1);B("Back","B",[4,5,.5],[0,7,1.75],"b","WoodPlanks");
+  for(let i=0;i<n+1;i++)B("Slat"+i,"B",[.4,4,.3],[-1.2+i*(2.4/(n)||0),7,1.45],"c","Wood");B("Rail","B",[4.4,.5,.75],[0,9.75,1.75],"c","Wood")}
+ else if(has(["house","ghar","home","cabin","makaan"])){B("Floor","B",[13,.5,11],[0,.25,0],"g","Concrete");B("Walls","B",[12,6,10],[0,3.5,0],"b","WoodPlanks");B("RoofL","B",[7.4,.75,12],[3,8.1,0],"c","Slate",1,[0,0,-35]);B("Ridge","B",[1,.5,12.2],[0,10.3,0],"c","Wood");
+  B("Door","B",[2.5,4.5,.5],[0,2.75,-5.1],"c","Wood");B("Win","B",[2,2,.5],[4,4,-5.1],"f","Glass",1);B("Chimney","B",[1.5,5,1.5],[-3.5,9,2],"a","Brick");B("Porch","B",[5,.5,3],[0,.5,-6.5],"b","WoodPlanks");
+  for(let i=0;i<n*3;i++)B("Fence"+i,"B",[.5,2,.5],[-6+i*(6/(n*3)),1.5,-8.1],"b","Wood");B("Rail","B",[7.5,.4,.4],[-3,2.3,-8.1],"c","Wood");B("RailW","B",[.4,.4,3.2],[-6.4,2.3,-6.6],"c","Wood");B("Light","S",[.75,.75,.75],[1.7,5,-5.3],"d","Neon")}
+ else{B("Base","B",[10,1,10],[0,.5,0],"g","Slate");B("Shaft","B",[8,12,8],[0,7,0],"a","Brick");
+  for(let i=0;i<2+n*2;i++)B("Band"+i,"B",[8.5,.5,8.5],[0,2+i*(11/(2+n*2)),0],"g","Concrete");
+  B("PillarA","B",[1,12.5,1],[4,7.25,4],"g","Slate",1);B("PillarB","B",[1,12.5,1],[4,7.25,-4],"g","Slate",1);B("Door","B",[2.5,4,.5],[0,3,-4.1],"b","Wood");B("Win","B",[1.5,2.5,.5],[2.5,9,-4.1],"f","Glass",1);B("WinS","B",[.5,2.5,1.5],[4.1,9,0],"f","Glass",1);
+  B("Deck","B",[11,.75,11],[0,13.4,0],"b","WoodPlanks");for(let x=-5;x<=5;x+=2.5){B("Merlon","B",[1.25,1.5,1.25],[x,14.5,-5],"a","Brick");B("MerlonB","B",[1.25,1.5,1.25],[x,14.5,5],"a","Brick")}
+  for(let z=-2.5;z<=2.5;z+=2.5){B("MerlonS","B",[1.25,1.5,1.25],[5,14.5,z],"a","Brick",1)}
+  for(let j=0;j<4;j++)B("Roof"+j,"B",[11-j*2.7,1,11-j*2.7],[0,16.4+j,0],"c","WoodPlanks");B("PostA","B",[.75,3,.75],[5,15.5,5],"b","Wood",1);B("PostB","B",[.75,3,.75],[5,15.5,-5],"b","Wood",1);B("Torch","S",[.9,.9,.9],[1.8,5.5,-4.4],"d","Neon",1)}
+ return{palette:pal,parts:P}}
+/* picture to 3D bricks: background removal, color reduce, inflate by distance, merge boxes */
+function bricksFrom(d,W,H,dk,K){const n=W*H,al=i=>d[i*4+3],col=i=>[d[i*4],d[i*4+1],d[i*4+2]],bd=[];
+ for(let x=0;x<W;x++)bd.push(x,(H-1)*W+x);for(let y=0;y<H;y++)bd.push(y*W,y*W+W-1);
+ const opq=bd.filter(i=>al(i)>128),md=a=>a.slice().sort((p,q)=>p-q)[a.length>>1],bg=opq.length?[0,1,2].map(c=>md(opq.map(i=>d[i*4+c]))):[0,0,0];
+ const isb=i=>al(i)<128||Math.hypot(d[i*4]-bg[0],d[i*4+1]-bg[1],d[i*4+2]-bg[2])<50,out=new Uint8Array(n),q=[];
+ bd.forEach(i=>{if(isb(i)&&!out[i]){out[i]=1;q.push(i)}});
+ while(q.length){const i=q.pop(),x=i%W,y=(i/W)|0;[[x-1,y],[x+1,y],[x,y-1],[x,y+1]].forEach(([a,b])=>{if(a<0||b<0||a>=W||b>=H)return;const k=b*W+a;if(!out[k]&&isb(k)){out[k]=1;q.push(k)}})}
+ const m=i=>!out[i],ids=[];for(let i=0;i<n;i++)if(m(i))ids.push(i);if(ids.length<4)return[];
+ let cs=[];for(let k=0;k<K;k++)cs.push(col(ids[Math.floor(k*ids.length/K)]));const as=new Int16Array(n);
+ for(let it=0;it<6;it++){const sm=cs.map(()=>[0,0,0,0]);ids.forEach(i=>{const c=col(i);let b=0,bv=1e9;cs.forEach((p,k)=>{const v=(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2;if(v<bv){bv=v;b=k}});as[i]=b;const t=sm[b];t[0]+=c[0];t[1]+=c[1];t[2]+=c[2];t[3]++});cs=cs.map((p,k)=>sm[k][3]?[0,1,2].map(c=>sm[k][c]/sm[k][3]):p)}
+ const ds=new Float32Array(n);for(let i=0;i<n;i++)ds[i]=m(i)?1e3:0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!m(i))continue;ds[i]=Math.min(ds[i],x?ds[i-1]+1:1,y?ds[i-W]+1:1,x&&y?ds[i-W-1]+1.4:1.4)}
+ for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(!m(i))continue;ds[i]=Math.min(ds[i],x<W-1?ds[i+1]+1:1,y<H-1?ds[i+W]+1:1,x<W-1&&y<H-1?ds[i+W+1]+1.4:1.4)}
+ const T=new Int16Array(n);for(let i=0;i<n;i++)if(m(i))T[i]=Math.max(1,Math.round(dk*2*Math.sqrt(ds[i])));
+ const key=i=>as[i]*100+T[i],seen=new Uint8Array(n),cell=24/Math.max(W,H),hexs=cs.map(c=>"#"+c.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("")),out2=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!m(i)||seen[i])continue;const kk=key(i);let w=1;while(x+w<W&&m(i+w)&&!seen[i+w]&&key(i+w)===kk)w++;
+  let h=1;grow:while(y+h<H){for(let a=0;a<w;a++){const j=(y+h)*W+x+a;if(!m(j)||seen[j]||key(j)!==kk)break grow}h++}
+  for(let b=0;b<h;b++)for(let a=0;a<w;a++)seen[(y+b)*W+x+a]=1;
+  out2.push({name:"Brick"+out2.length,shape:"Block",size:[f(w*cell),f(h*cell),f(T[i]*cell)],pos:[f((x+w/2-W/2)*cell),f((H-y-h/2)*cell),0],rot:[0,0,0],color:hexs[as[i]],material:"SmoothPlastic"})}
+ return out2}
+$("#g2").onclick=()=>{if(!ref){setStatus("Pehle Reference me picture daalo.");return}if(!R){setStatus("3D viewer ready nahi hai.");return}
+ const im=new Image();im.onload=()=>{const N=+$("#res").value,k=N/Math.max(im.width,im.height),W=Math.max(4,Math.round(im.width*k)),H=Math.max(4,Math.round(im.height*k)),c=document.createElement("canvas");c.width=W;c.height=H;
+  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0,W,H);setStatus("Building 3D from picture...");
+  setTimeout(()=>{const p=bricksFrom(x.getImageData(0,0,W,H).data,W,H,+$("#dep").value,24);if(!p.length){setStatus("Subject nahi mila. Plain background wali picture try karo.");return}
+   parts=p;finalize(true);setStatus("Done: "+p.length+" parts. Drag karke ghumao, phir download karo.")},30)};im.src=ref};
+$("#stop").onclick=()=>ctl&&ctl.abort();
+$("#mf").onchange=()=>{const fl=$("#mf").files[0];ref="";$("#thumb").style.display="none";if(!fl)return;const im=new Image(),u=URL.createObjectURL(fl);
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ref=c.toDataURL("image/jpeg",.88);$("#thumb").src=ref;$("#thumb").style.display="block";URL.revokeObjectURL(u)};
+ im.onerror=()=>setStatus("Couldn’t read that image. Try a JPG or PNG.");im.src=u};
+
+/* exports */
+function luau(){let s='local model = Instance.new("Model")\nmodel.Name = "AIModel"\n\nlocal function p(name, shape, size, pos, rot, color, mat)\n\tlocal part = Instance.new("Part")\n\tpart.Name = name\n\tpart.Shape = shape\n\tpart.Size = size\n\tpart.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))\n\tpart.Color = color\n\tpart.Material = mat\n\tif mat == Enum.Material.Glass then part.Transparency = 0.5 end\n\tpart.Anchored = true\n\tpart.Parent = model\nend\n\n';
+ parts.forEach(p=>{s+='p("'+p.name+'", Enum.PartType.'+p.shape+', Vector3.new('+p.size.map(f).join(", ")+'), Vector3.new('+p.pos.map(f).join(", ")+'), Vector3.new('+p.rot.map(f).join(", ")+'), '+c3(p.color)+', Enum.Material.'+p.material+')\n'});
+ return s+'\nmodel.Parent = workspace\n'}
+const TOK={Plastic:256,SmoothPlastic:272,Neon:288,Wood:512,WoodPlanks:528,Marble:784,Slate:800,Concrete:816,Brick:848,Sand:1296,Metal:1088,Grass:1280,Glass:1568},SH={Block:1,Ball:0,Cylinder:2};
+function rbxmx(){const D=Math.PI/180;let s='<roblox version="4">\n<Item class="Model" referent="RBX0"><Properties><string name="Name">AIModel</string></Properties>\n';
+ parts.forEach((p,i)=>{const e=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.rot[0]*D,p.rot[1]*D,p.rot[2]*D,"XYZ")).elements,[r,g,b]=hx(p.color);
+  s+='<Item class="Part" referent="RBX'+(i+1)+'"><Properties><string name="Name">'+p.name+'</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>'+f(p.pos[0])+'</X><Y>'+f(p.pos[1])+'</Y><Z>'+f(p.pos[2])+'</Z><R00>'+f(e[0])+'</R00><R01>'+f(e[4])+'</R01><R02>'+f(e[8])+'</R02><R10>'+f(e[1])+'</R10><R11>'+f(e[5])+'</R11><R12>'+f(e[9])+'</R12><R20>'+f(e[2])+'</R20><R21>'+f(e[6])+'</R21><R22>'+f(e[10])+'</R22></CoordinateFrame><Color3uint8 name="Color3uint8">'+(((255<<24)|(r<<16)|(g<<8)|b)>>>0)+'</Color3uint8><token name="Material">'+(TOK[p.material]||256)+'</token><token name="shape">'+SH[p.shape]+'</token><Vector3 name="size"><X>'+f(p.size[0])+'</X><Y>'+f(p.size[1])+'</Y><Z>'+f(p.size[2])+'</Z></Vector3><float name="Transparency">'+(p.material==="Glass"?.5:0)+'</float></Properties></Item>\n'});
+ return s+'</Item>\n</roblox>'}
+function obj(){let s="# Roblox AI model\n",o=1;R.g.children.forEach((m,i)=>{m.updateMatrix();const ps=m.geometry.attributes.position,ix=m.geometry.index;s+="o "+parts[i].name.replace(/ /g,"_")+"_"+i+"\n";
+ for(let k=0;k<ps.count;k++){const v=new THREE.Vector3().fromBufferAttribute(ps,k).applyMatrix4(m.matrix);s+="v "+v.x.toFixed(4)+" "+v.y.toFixed(4)+" "+v.z.toFixed(4)+"\n"}
+ for(let k=0;k<ix.count;k+=3)s+="f "+(o+ix.getX(k))+" "+(o+ix.getX(k+1))+" "+(o+ix.getX(k+2))+"\n";o+=ps.count});return s}
+function save(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("#d1").onclick=()=>save("model.rbxmx",rbxmx());$("#d2").onclick=()=>save("model.obj",obj());$("#d3").onclick=()=>save("model.lua",luau());
+$("#shot").onclick=()=>{if(!R)return;const a=document.createElement("a");a.download="brickwork-realistic.png";a.href=R.rn.domElement.toDataURL("image/png");a.click()};
+$("#env").onchange=()=>R&&setupScene();$("#light").onchange=()=>R&&setupScene();
+
+/* ---------- engine: local or cloud (optional, much stronger) ---------- */
+const eng=()=>$("#eng").value;
+["eng","ckey","cmodel","cbase"].forEach(k=>{const e=$("#"+k),v=ls.get("bw_"+k);if(v)e.value=v;
+ e.oninput=e.onchange=()=>{ls.set("bw_"+k,e.value);if(k==="eng"){$("#cl").hidden=eng()==="local";if(eng()==="anthropic"&&!$("#cmodel").value)$("#cmodel").value="claude-sonnet-5-5"}}});
+$("#cl").hidden=eng()==="local";
+async function sseRead(r,pick,onText){if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw new Error(r.status+" "+(m||r.statusText))}
+ const rd=r.body.getReader(),dc=new TextDecoder();let buf="",all="";
+ for(;;){const{done,value}=await rd.read();if(done)break;buf+=dc.decode(value,{stream:true});let k;
+  while((k=buf.indexOf("\n"))>=0){const ln=buf.slice(0,k).trim();buf=buf.slice(k+1);if(!ln.startsWith("data:"))continue;const d=ln.slice(5).trim();if(d==="[DONE]")continue;
+   try{const t=pick(JSON.parse(d));if(t){all+=t;onText(all)}}catch(e){}}}
+ return all}
+async function askCloud(content,system,signal,onText){
+ const key=$("#ckey").value.trim(),model=$("#cmodel").value.trim(),base=($("#cbase").value.trim()||"https://api.openai.com/v1").replace(/\/$/,"");
+ if(!key||!model)throw new Error("Cloud API key aur model daalo.");
+ if(eng()==="anthropic"){
+  const body={model,max_tokens:16000,stream:true,system,messages:[{role:"user",content:content.map(c=>c.t==="img"?{type:"image",source:{type:"base64",media_type:"image/jpeg",data:c.v.split(",")[1]}}:{type:"text",text:c.v})}]};
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal,headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)});
+  return sseRead(r,j=>j.type==="content_block_delta"&&j.delta&&j.delta.text,onText)}
+ const body={model,stream:true,messages:[{role:"system",content:system},{role:"user",content:content.map(c=>c.t==="img"?{type:"image_url",image_url:{url:c.v}}:{type:"text",text:c.v})}]};
+ const r=await fetch(base+"/chat/completions",{method:"POST",signal,headers:{"content-type":"application/json",authorization:"Bearer "+key},body:JSON.stringify(body)});
+ return sseRead(r,j=>j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content,onText)}
+const SYSX=' RELATIVE PLACEMENT: instead of p you may write "on":"EarlierPartName","at":"top|bottom|front|back|left|right" and an optional "o":[dx,dy,dz] offset. The part is then attached to that earlier part, so nothing floats. Think in components: first the main body or core, then the structure attached to it, then details attached to those. Every part must serve the exact thing the user asked for; never reuse a tower, house or box shape for a different object. Mirror left/right pairs with mir:true. Write repeated details (windows, planks, spikes, rivets) as separate parts.';
+
+/* ---------- cinematic video ---------- */
+const mk=s=>()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+let vctl=null,vurl=null;
+function music(ac,dest,mood,T,rnd){
+ const M={epic:{b:98,c:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],s:[0,3,5,7,10],k:1},calm:{b:68,c:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],s:[0,2,4,7,9],k:0},dark:{b:82,c:[[45,48,52],[41,45,48],[43,47,50],[40,43,47]],s:[0,3,5,7,8],k:1},fantasy:{b:84,c:[[62,66,69],[59,62,66],[55,59,62],[57,61,64]],s:[0,2,4,7,9],k:0}}[mood]||{b:90,c:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],s:[0,3,5,7,10],k:1};
+ const m=ac.createGain(),t0=ac.currentTime;m.gain.setValueAtTime(0,t0);m.gain.linearRampToValueAtTime(.55,t0+4);m.gain.setValueAtTime(.55,t0+Math.max(5,T-3));m.gain.linearRampToValueAtTime(0,t0+T);m.connect(dest);
+ const hz=n=>440*2**((n-69)/12),nb=ac.createBuffer(1,Math.floor(ac.sampleRate*.2),ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const tone=(n,t,d,type,v,a)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz(n);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(m);o.start(t);o.stop(t+d+.05)};
+ const kick=t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(m);o.start(t);o.stop(t+.3)};
+ const hat=t=>{const s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();s.buffer=nb;f.type="highpass";f.frequency.value=7000;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);s.connect(f);f.connect(g);g.connect(m);s.start(t);s.stop(t+.1)};
+ const e8=60/M.b/2;let step=0,next=t0+.1;
+ const id=setInterval(()=>{while(next<ac.currentTime+.6&&next<t0+T){const ch=M.c[((step/8)|0)%4],e=step%8;
+   if(e===0){ch.forEach(n=>tone(n,next,e8*8,"triangle",.09,.9));tone(ch[0]-12,next,e8*8,"sine",.22,.3)}
+   if(M.k&&e%2===0)kick(next);if(M.k&&e%2===1)hat(next);
+   if(rnd()<(M.k?.6:.45))tone(ch[0]+12+M.s[(rnd()*M.s.length)|0]+(rnd()<.3?12:0),next,e8*3,"sine",.07,.01);
+   step++;next+=e8}
+  if(ac.currentTime>t0+T+1)clearInterval(id)},100);
+ return()=>clearInterval(id)}
+function particles(kind,s){const N=kind==="rain"?1400:700,R0=Math.max(s.x,s.y,s.z)*1.5+12,a=new Float32Array(N*3),ph=new Float32Array(N);
+ for(let i=0;i<N;i++){a[i*3]=(Math.random()-.5)*R0*2;a[i*3+1]=Math.random()*R0*1.1;a[i*3+2]=(Math.random()-.5)*R0*2;ph[i]=Math.random()*6.28}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(a,3));
+ const mt=new THREE.PointsMaterial({color:{rain:0xaec4dd,snow:0xffffff,fireflies:0xffd27a,dust:0xd8c9a8}[kind],size:{rain:.16,snow:.3,fireflies:.4,dust:.14}[kind]*(R0/28+.4),transparent:true,opacity:kind==="dust"?.5:.85,depthWrite:false,blending:kind==="fireflies"?THREE.AdditiveBlending:THREE.NormalBlending}),P=new THREE.Points(g,mt);P.frustumCulled=false;
+ return{P,update(dt,t){for(let i=0;i<N;i++){const k=i*3;
+  if(kind==="rain"){a[k+1]-=40*dt;a[k]+=dt*3}else if(kind==="snow"){a[k+1]-=2.4*dt;a[k]+=Math.sin(t+ph[i])*dt*1.2;a[k+2]+=Math.cos(t*.8+ph[i])*dt}
+  else if(kind==="fireflies"){a[k+1]+=Math.sin(t*.9+ph[i])*dt*1.5;a[k]+=Math.cos(t*.7+ph[i])*dt*1.5;a[k+2]+=Math.sin(t*.5+ph[i])*dt*1.5}else{a[k]+=dt*.8;a[k+1]+=Math.sin(t*.4+ph[i])*dt*.4}
+  if(a[k+1]<0)a[k+1]+=R0*1.1;if(a[k+1]>R0*1.1)a[k+1]-=R0*1.1;if(a[k]>R0)a[k]-=R0*2;if(a[k]<-R0)a[k]+=R0*2;if(a[k+2]>R0)a[k+2]-=R0*2;if(a[k+2]<-R0)a[k+2]+=R0*2}
+  g.attributes.position.needsUpdate=true}}}
+const TINT={epic:"#ff8a3d",calm:"#6fa8ff",dark:"#2b3a8a",fantasy:"#c06bff"};
+async function makeVideo(){const vst=t=>$("#vst").textContent=t;
+ if(!R||!parts.length){vst("Pehle model banao.");return}
+ const mt=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+ if(!mt){vst("Is browser mein video recording supported nahi hai. Chrome ya Edge try karo.");return}
+ const dir=$("#vq").value.toLowerCase(),txt=dir+" "+$("#q").value.toLowerCase(),has=re=>re.test(dir),T=+$("#vdur").value||60,W=1280,H=720;
+ const sel=(id,auto)=>$("#"+id).value!=="auto"?$("#"+id).value:auto;
+ const mood=sel("vmood",has(/calm|peace|shant|relax/)?"calm":has(/dark|horror|\bdar\b|scary|bhoot/)?"dark":has(/magic|fantasy|jadu|dream/)?"fantasy":"epic");
+ const tod=sel("vtod",has(/night|\braat\b/)?"night":has(/sunset|shaam|evening/)?"sunset":has(/\bday\b|\bdin\b|daylight/)?"day":"cycle");
+ const wx=sel("vwx",has(/rain|barish|baarish/)?"rain":has(/snow|baraf/)?"snow":has(/firefl|jugnu|magic|jadu/)?"fireflies":has(/dust|desert|\bret\b|dhool/)?"dust":/forest|jungle|\bped\b|tree|torch|magic/.test(txt)?"fireflies":/snow|\bice\b/.test(txt)?"snow":"dust");
+ let h=0;for(const ch of txt)h=(h*31+ch.charCodeAt(0))>>>0;const rnd=mk(h||7);
+ const V=THREE.Vector3,b=new THREE.Box3().setFromObject(R.g),s=b.getSize(new V()),cy=s.y/2,D0=Math.max(s.x,s.y,s.z)*1.7+5;
+ const words=dir.split(/[^a-z]+/).filter(w=>w.length>3);
+ const sco=parts.map(p=>({p,s:(p.material==="Neon"?3:0)+(p.material==="Glass"?1.2:0)+(p.material==="Metal"?1:0)+p.pos[1]/(s.y||1)+rnd()*2+(words.some(w=>p.name.toLowerCase().includes(w))?20:0)-(Math.max(...p.size)>s.y*.6?3:0)})).sort((a,c)=>c.s-a.s);
+ const base=n=>n.replace(/R$/,""),A=sco[0].p,B=(sco.find(o=>base(o.p.name)!==base(A.name))||sco[sco.length>1?1:0]).p;
+ const E=u=>u*u*(3-2*u),L=(a,c,u)=>a+(c-a)*u,at=(tg,yaw,pit,d)=>({tg,pos:new V(tg.x+Math.sin(yaw)*Math.cos(pit)*d,tg.y+Math.sin(pit)*d,tg.z+Math.cos(yaw)*Math.cos(pit)*d)});
+ const c0=new V(0,cy,0),pc=p=>new V(p.pos[0],p.pos[1],p.pos[2]),pd=p=>Math.max(2.5,Math.max(...p.size)*3.2);
+ const shots=[
+  {w:10,f:u=>({...at(c0,L(.95,.55,E(u)),L(.1,.2,E(u)),L(D0*1.9,D0*1.35,E(u))),fov:36})},
+  {w:24,f:u=>({...at(c0,.55+u*Math.PI*2,.22+Math.sin(u*6.28)*.06,D0*1.15),fov:40})},
+  {w:9,f:u=>({...at(pc(A),L(.4,1.3,E(u)),.18,L(pd(A)*1.3,pd(A),E(u))),fov:30}),cap:base(A.name)},
+  {w:9,f:u=>({...at(pc(B),L(-.9,-.1,E(u)),.12,L(pd(B),pd(B)*1.35,E(u))),fov:30}),cap:base(B.name)},
+  {w:11,f:u=>({...at(new V(0,L(cy*.6,cy,E(u)),0),L(.3,.9,E(u)),L(-.02,1,E(u)),D0*1.05),fov:42})},
+  {w:12,f:u=>({...at(c0,L(0,1.6,u),1.25,D0*1.4),fov:44})},
+  {w:10,f:u=>({...at(c0,L(1.2,.4,E(u)),.18,L(D0*1.1,D0*2.1,E(u))),fov:38})}];
+ const tot=shots.reduce((a,x)=>a+x.w,0);
+ const title=(($("#vtitle").value.trim()||$("#q").value.trim().split(/\s+/).slice(0,5).join(" "))||"Brickwork Studio").slice(0,40).replace(/^./,c=>c.toUpperCase());
+ const dl=R.sc.children.find(o=>o.isDirectionalLight),hm=R.sc.children.find(o=>o.isHemisphereLight),bg0=R.sc.background,fog0=R.sc.fog&&R.sc.fog.color.clone(),dl0=[dl.color.clone(),dl.intensity],hm0=hm.intensity;
+ const torch=new THREE.PointLight(0xffb86b,0,D0*1.6);torch.position.set(0,cy*.6,Math.max(s.x,s.z)*.4+2);R.sc.add(torch);
+ const cD=new THREE.Color(0xffffff),cS=new THREE.Color(0xff9a5c),cN=new THREE.Color(0x6f86c9),bN=new THREE.Color(0x05070f),tmp=new THREE.Color();
+ const grade=u=>{const k=tod==="day"?0:tod==="sunset"?1:tod==="night"?2:u<.3?0:u<.55?L(0,1,(u-.3)/.25):u<.75?L(1,2,(u-.55)/.2):2;
+  tmp.copy(cD).lerp(cS,Math.min(k,1)).lerp(cN,Math.max(0,k-1));dl.color.copy(tmp);dl.intensity=dl0[1]*L(1,.28,k/2);hm.intensity=hm0*L(1,.45,k/2);
+  const bgc=(bg0.clone?bg0.clone():new THREE.Color(0x0e1219)).lerp(bN,k/2*.9);R.sc.background=bgc;if(R.sc.fog)R.sc.fog.color.copy(bgc);torch.intensity=Math.max(0,k-.8)*1.4};
+ const vr=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});vr.setSize(W,H,false);vr.shadowMap.enabled=true;vr.shadowMap.type=THREE.PCFSoftShadowMap;vr.outputEncoding=THREE.sRGBEncoding;vr.toneMapping=THREE.ACESFilmicToneMapping;vr.toneMappingExposure=1.05;
+ const cam=new THREE.PerspectiveCamera(40,W/H,.1,1500),cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d");
+ const P=wx==="none"?null:particles(wx,s);if(P)R.sc.add(P.P);
+ const stream=cv.captureStream(30),AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),dest=ac.createMediaStreamDestination();
+ let stopMusic=()=>{},rec=null;vctl={stop:false};$("#vgo").disabled=true;$("#vstop").disabled=false;$("#vdl").disabled=true;
+ try{await ac.resume();dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:6e6});const ch=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};const done=new Promise(r=>rec.onstop=r);
+  stopMusic=music(ac,dest,mood,T,rnd);rec.start(1000);const t0=performance.now();let last=t0;
+  await new Promise(res=>{(function fr(){const now=performance.now(),t=(now-t0)/1000,dt=Math.min(.1,(now-last)/1000);last=now;if(vctl.stop||t>=T){res();return}
+   let u=t/T*tot,i=0;while(i<shots.length-1&&u>shots[i].w){u-=shots[i].w;i++}
+   const sh=shots[i],lu=Math.min(1,u/sh.w),o=sh.f(lu);cam.fov=o.fov+Math.sin(t*1.3)*.15;cam.updateProjectionMatrix();
+   cam.position.copy(o.pos).add(new V(Math.sin(t*2.1),Math.sin(t*1.7),0).multiplyScalar(D0*.002));cam.lookAt(o.tg);
+   grade(t/T);if(P)P.update(dt,t);vr.render(R.sc,cam);
+   cx.drawImage(vr.domElement,0,0,W,H);
+   const gr=cx.createRadialGradient(W/2,H/2,H*.38,W/2,H/2,H*.9);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,.5)");cx.fillStyle=gr;cx.fillRect(0,0,W,H);
+   cx.globalCompositeOperation="overlay";cx.globalAlpha=.22;cx.fillStyle=TINT[mood]||"#fff";cx.fillRect(0,0,W,H);cx.globalAlpha=1;cx.globalCompositeOperation="source-over";
+   cx.fillStyle="#000";cx.fillRect(0,0,W,H*.085);cx.fillRect(0,H*.915,W,H*.085);cx.textAlign="center";
+   if(t<4.5){cx.globalAlpha=Math.max(0,Math.min(1,t)*Math.min(1,4.5-t));cx.fillStyle="#fff";cx.font="700 "+H*.09+"px system-ui,sans-serif";cx.fillText(title,W/2,H*.52,W*.85);cx.font="400 "+H*.035+"px system-ui,sans-serif";cx.fillText("A Roblox 3D model",W/2,H*.59);cx.globalAlpha=1}
+   if(sh.cap){cx.globalAlpha=Math.max(0,Math.min(1,lu*6)*Math.min(1,(1-lu)*6));cx.fillStyle="#fff";cx.font="500 "+H*.04+"px system-ui,sans-serif";cx.fillText(sh.cap,W/2,H*.86);cx.globalAlpha=1}
+   const ec=Math.min(5,T/4);if(t>T-ec){cx.globalAlpha=Math.min(1,(t-(T-ec))/1.2);cx.fillStyle="#fff";cx.font="700 "+H*.07+"px system-ui,sans-serif";cx.fillText("Brickwork Studio",W/2,H*.52);cx.globalAlpha=1}
+   if(t<1){cx.fillStyle="rgba(0,0,0,"+(1-t)+")";cx.fillRect(0,0,W,H)}if(t>T-1.5){cx.fillStyle="rgba(0,0,0,"+Math.min(1,(t-(T-1.5))/1.5)+")";cx.fillRect(0,0,W,H)}
+   vst("Recording "+Math.floor(t)+" / "+T+" s. Is tab ko khula rakho.");requestAnimationFrame(fr)})()});
+  rec.stop();await done;
+  const type=mt.split(";")[0],blob=new Blob(ch,{type});if(vurl)URL.revokeObjectURL(vurl.url);vurl={url:URL.createObjectURL(blob),ext:type.includes("mp4")?"mp4":"webm"};
+  const vd=$("#vid");vd.src=vurl.url;vd.hidden=false;$("#vdl").disabled=false;vst("Video ready ("+(blob.size/1048576).toFixed(1)+" MB, ."+vurl.ext+"). Niche play karo ya download karo.")}
+ catch(e){vst("Video error: "+(e&&e.message?e.message:e))}
+ finally{stopMusic();try{ac.close()}catch(e){}stream.getTracks().forEach(t=>t.stop());vr.dispose();R.sc.remove(torch);if(P){R.sc.remove(P.P);P.P.geometry.dispose()}
+  R.sc.background=bg0;if(R.sc.fog&&fog0)R.sc.fog.color.copy(fog0);dl.color.copy(dl0[0]);dl.intensity=dl0[1];hm.intensity=hm0;$("#vgo").disabled=false;$("#vstop").disabled=true}}
+$("#vgo").onclick=makeVideo;$("#vstop").onclick=()=>{if(vctl)vctl.stop=true};
+$("#vdl").onclick=()=>{if(!vurl)return;const a=document.createElement("a");a.href=vurl.url;a.download="brickwork-video."+vurl.ext;document.body.appendChild(a);a.click();a.remove()};
+
+function diag(){const r=(ok,l,t)=>"<div>"+(ok===null?"🟡":ok?"🟢":"🔴")+" <b>"+l+"</b>: "+t+"</div>";
+ $("#diag").innerHTML=r(net==="checking"?null:net==="up"&&navigator.onLine,"Internet / CDN",net==="up"?"connected":net==="down"?"NOT reachable":"checking...")+r(!!R,"3D viewer",R?"ready":"not loaded")+r(gpuOk,"WebGPU",gpuOk===null?"checking...":gpuOk?"supported":"not supported (use desktop Chrome/Edge)")+r(ai?true:/fail|could not|not support/i.test(aiState)?false:null,"Local AI",aiState)}
+async function ping(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);await fetch("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/package.json",{mode:"no-cors",cache:"no-store",signal:c.signal});clearTimeout(t);net="up"}catch(e){net="down"}diag()}
+async function gpuCheck(){try{gpuOk=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){gpuOk=false}diag()}
+function bootThree(){if(R)return;if(window.THREE){init();diag();return}
+ const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js";sc.onload=()=>{init();diag()};sc.onerror=()=>{setStatus("3D library load nahi hui (internet ya adblock). Reconnect dabao.");diag()};document.head.appendChild(sc)}
+$("#rc").onclick=()=>{setStatus("Rechecking...");ping();gpuCheck();bootThree()};
+addEventListener("online",ping);addEventListener("offline",()=>{net="down";diag()});setInterval(ping,15000);setInterval(diag,2000);
+bootThree();diag();ping();gpuCheck();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
